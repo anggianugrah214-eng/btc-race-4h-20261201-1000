@@ -103,6 +103,13 @@ class ScalpBot:
         return (value_quote_units * scale + price - 1) // price
 
 
+def buy_clip_order():
+    """The single-clip buy order: 100 USDC at the 100 bps slippage cap."""
+    return {"side": "buy", "symbol": SYMBOL,
+            "notional_quote_units": CLIP_QUOTE_UNITS,
+            "max_slippage_bps": MAX_SLIPPAGE_BPS}
+
+
 def on_batch(state, batch):
     bot = on_batch.bot
     orders = []
@@ -122,9 +129,7 @@ def on_batch(state, batch):
     # A pace-forced sell is always bought back on the very next bar.
     if bot.pending_rebuy:
         if state.cash >= CLIP_QUOTE_UNITS:
-            orders.append({"side": "buy", "symbol": SYMBOL,
-                           "notional_quote_units": CLIP_QUOTE_UNITS,
-                           "max_slippage_bps": MAX_SLIPPAGE_BPS})
+            orders.append(buy_clip_order())
             bot.clips += 1
             bot.pending_rebuy = False
         return orders
@@ -132,9 +137,7 @@ def on_batch(state, batch):
     # Build phase: one clip per bar until the core is in place.
     if bot.clips < CORE_CLIPS:
         if state.cash >= CLIP_QUOTE_UNITS:
-            orders.append({"side": "buy", "symbol": SYMBOL,
-                           "notional_quote_units": CLIP_QUOTE_UNITS,
-                           "max_slippage_bps": MAX_SLIPPAGE_BPS})
+            orders.append(buy_clip_order())
             bot.clips += 1
         return orders
 
@@ -168,9 +171,7 @@ def on_batch(state, batch):
                     bot.last_rotate = state.seq
                     return orders
             elif bot.clips < MAX_CLIPS and state.cash >= CLIP_QUOTE_UNITS:
-                orders.append({"side": "buy", "symbol": SYMBOL,
-                               "notional_quote_units": CLIP_QUOTE_UNITS,
-                               "max_slippage_bps": MAX_SLIPPAGE_BPS})
+                orders.append(buy_clip_order())
                 bot.clips += 1
                 bot.last_rotate = state.seq
                 return orders
@@ -181,9 +182,7 @@ def on_batch(state, batch):
     if (ret_bps > ROTATE_UP_BPS and bot.clips < MAX_CLIPS
             and state.cash >= CLIP_QUOTE_UNITS
             and bot.ema is not None and close > bot.ema):
-        orders.append({"side": "buy", "symbol": SYMBOL,
-                       "notional_quote_units": CLIP_QUOTE_UNITS,
-                       "max_slippage_bps": MAX_SLIPPAGE_BPS})
+        orders.append(buy_clip_order())
         bot.clips += 1
         bot.last_rotate = state.seq
     elif ret_bps < ROTATE_DOWN_BPS and bot.clips > MIN_CLIPS:
